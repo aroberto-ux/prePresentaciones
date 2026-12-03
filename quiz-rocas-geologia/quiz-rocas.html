@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz de identificación de rocas · Muestra de mano</title>
+<style>
+  :root {
+    --crema: #f5f1e8;
+    --verde: #1f7a4d;
+    --verde-osc: #155c39;
+    --naranja: #c2410c;  /* ígneas */
+    --ocre: #a16207;     /* sedimentarias */
+    --violeta: #4f46e5;  /* metamórficas */
+    --texto: #2b2b25;
+    --gris: #6b6b60;
+    --ok: #1f7a4d;
+    --mal: #b91c1c;
+    --tarjeta: #fffdf8;
+    --borde: #e0d9c8;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--crema);
+    color: var(--texto);
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  /* Franja superior de grupos */
+  .franja { display: flex; height: 7px; }
+  .franja .i { background: var(--naranja); flex: 1; }
+  .franja .s { background: var(--ocre); flex: 1; }
+  .franja .m { background: var(--violeta); flex: 1; }
+
+  .cont { max-width: 860px; margin: 0 auto; padding: 16px; }
+
+  header h1 { font-size: 1.4rem; margin: 14px 0 2px; color: var(--verde-osc); }
+  header p.sub { margin: 0 0 14px; color: var(--gris); font-size: 0.92rem; }
+
+  /* Barra de estado: marcador + progreso */
+  .estado {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--crema);
+    padding: 8px 0 10px;
+    border-bottom: 1px solid var(--borde);
+    margin-bottom: 14px;
+  }
+  .estado-fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .marcador { font-weight: 600; font-size: 0.95rem; }
+  .marcador b { color: var(--verde-osc); }
+  .cuenta { color: var(--gris); font-size: 0.9rem; }
+  .progreso { height: 8px; background: #e7e0cf; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+  .progreso > div { height: 100%; background: var(--verde); width: 0%; transition: width .25s ease; }
+
+  /* Tarjeta de pregunta */
+  .tarjeta {
+    background: var(--tarjeta);
+    border: 1px solid var(--borde);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+  .grupo-badge {
+    display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; color: #fff; padding: 3px 9px; border-radius: 999px;
+  }
+  .g-ig { background: var(--naranja); }
+  .g-se { background: var(--ocre); }
+  .g-me { background: var(--violeta); }
+
+  .foto-wrap { margin: 12px 0 6px; }
+  .foto-boton {
+    width: 100%; padding: 0; border: 0; border-radius: 10px; display: block;
+    cursor: zoom-in; background: #efe9db;
+  }
+  .foto-boton:focus-visible { outline: 3px solid var(--verde); outline-offset: 3px; }
+  .foto {
+    width: 100%; max-height: 360px; border-radius: 10px; display: block;
+    background: #efe9db; border: 1px solid var(--borde); object-fit: contain;
+  }
+  .escala-tag {
+    display: inline-block; margin-top: 6px; font-size: 0.8rem; color: var(--gris);
+    background: #efe9db; padding: 2px 8px; border-radius: 6px;
+  }
+
+  .pregunta { font-size: 1.15rem; font-weight: 700; margin: 14px 0 4px; }
+
+  .aviso-plantilla, .aviso-seguridad {
+    border-radius: 8px; padding: 10px 12px; margin: 12px 0; font-size: 0.9rem;
+  }
+  .aviso-plantilla { background: #fff4e8; border-left: 4px solid var(--naranja); }
+  .aviso-seguridad { background: #edf6f0; border-left: 4px solid var(--verde); }
+  .configuracion { border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; margin: 14px 0; }
+  .configuracion legend { font-weight: 700; padding: 0 5px; }
+  .configuracion label { display: block; margin-bottom: 5px; font-size: .9rem; }
+  .configuracion select { width: 100%; min-height: 44px; border: 1px solid var(--borde); border-radius: 8px; background: #fff; padding: 8px; font: inherit; color: var(--texto); }
+
+  .pista-zona { margin: 6px 0 10px; }
+  .btn-pista {
+    background: none; border: 1px dashed var(--ocre); color: var(--ocre);
+    font-size: 0.9rem; min-height: 44px; padding: 8px 12px; border-radius: 8px; cursor: pointer;
+  }
+  .btn-pista:hover { background: #fbf4e6; }
+  .pista-texto {
+    margin-top: 8px; background: #fbf4e6; border-left: 4px solid var(--ocre);
+    padding: 8px 12px; border-radius: 6px; font-size: 0.92rem; color: #5c4708;
+  }
+
+  .opciones {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px;
+  }
+  @media (max-width: 560px) { .opciones { grid-template-columns: 1fr; } }
+  .opcion {
+    text-align: left; font-size: 1rem; padding: 12px 14px; border-radius: 10px;
+    border: 1.5px solid var(--borde); background: #fff; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; transition: border-color .15s, background .15s;
+  }
+  .opcion:hover:not(:disabled) { border-color: var(--verde); }
+  .opcion:disabled { cursor: default; }
+  .opcion .num {
+    flex: none; width: 24px; height: 24px; border-radius: 6px; background: #efe9db;
+    display: grid; place-items: center; font-size: 0.82rem; font-weight: 700; color: var(--gris);
+  }
+  .opcion.correcta { border-color: var(--ok); background: #e8f5ee; }
+  .opcion.correcta .num { background: var(--ok); color: #fff; }
+  .opcion.incorrecta { border-color: var(--mal); background: #fbeaea; }
+  .opcion.incorrecta .num { background: var(--mal); color: #fff; }
+
+  .explicacion {
+    margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-size: 0.95rem;
+    border: 1px solid var(--borde); background: #fbfaf5; display: none;
+  }
+  .explicacion.ver { display: block; }
+  .explicacion .veredicto { font-weight: 700; margin-bottom: 4px; }
+  .explicacion .veredicto.ok { color: var(--ok); }
+  .explicacion .veredicto.mal { color: var(--mal); }
+  .explicacion .credito { margin-top: 8px; font-size: 0.8rem; color: var(--gris); font-style: italic; }
+
+  .acciones { margin-top: 16px; display: flex; justify-content: flex-end; gap: 10px; }
+  .btn {
+    font-size: 1rem; font-weight: 600; padding: 10px 20px; border-radius: 10px;
+    border: none; cursor: pointer; background: var(--verde); color: #fff;
+  }
+  .btn:hover { background: var(--verde-osc); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.sec { background: #fff; color: var(--verde-osc); border: 1.5px solid var(--verde); }
+  .btn.sec:hover { background: #eef6f1; }
+
+  .teclas { margin-top: 10px; font-size: 0.78rem; color: var(--gris); text-align: center; }
+  .teclas kbd {
+    background: #efe9db; border: 1px solid var(--borde); border-radius: 4px;
+    padding: 1px 6px; font-family: inherit; font-size: 0.78rem;
+  }
+
+  /* Pantalla final */
+  .final h2 { color: var(--verde-osc); margin-top: 0; }
+  .puntaje-grande { font-size: 2.4rem; font-weight: 800; color: var(--verde-osc); }
+  .porcentaje { font-size: 1.1rem; color: var(--gris); }
+  .mensaje-final { margin: 10px 0 18px; font-size: 1.05rem; }
+  .falladas-titulo { margin: 20px 0 8px; font-size: 1.05rem; font-weight: 700; }
+  .fallada {
+    display: flex; gap: 12px; padding: 12px; border: 1px solid var(--borde);
+    border-radius: 10px; margin-bottom: 10px; background: var(--tarjeta);
+  }
+  .fallada img {
+    width: 84px; height: 84px; object-fit: contain; border-radius: 8px; flex: none;
+    background: #efe9db; border: 1px solid var(--borde);
+  }
+  .fallada .det { font-size: 0.9rem; }
+  .fallada .det .r-ok { color: var(--ok); font-weight: 600; }
+  .fallada .det .r-mal { color: var(--mal); font-weight: 600; }
+  .fallada .det .exp { margin-top: 6px; color: var(--texto); }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(0,0,0,.88); display: none;
+    align-items: center; justify-content: center; z-index: 50; padding: 64px 20px 20px;
+  }
+  .lightbox.ver { display: flex; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 6px; }
+  .lightbox .cerrar {
+    position: absolute; top: 10px; right: 12px; color: #fff; font-size: 2rem;
+    width: 48px; height: 48px; background: transparent; border: 1px solid rgba(255,255,255,.55);
+    border-radius: 50%; cursor: pointer; line-height: 1;
+  }
+  .lightbox .cerrar:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  body.modal-abierto { overflow: hidden; }
+
+  @media (max-width: 560px) {
+    .fallada { flex-direction: column; }
+    .fallada img { width: 100%; height: auto; max-height: 220px; }
+    .acciones .btn { width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+  }
+
+  footer { text-align: center; color: var(--gris); font-size: 0.78rem; margin: 26px 0 16px; }
+</style>
+</head>
+<body>
+  <div class="franja"><div class="i"></div><div class="s"></div><div class="m"></div></div>
+  <div class="cont">
+    <header>
+      <h1>Identificación de rocas · Muestra de mano</h1>
+      <p class="sub">Práctica de laboratorio · Geología general · Observa la muestra y elige la roca correcta.</p>
+    </header>
+
+    <div class="estado" id="estado" hidden>
+      <div class="estado-fila">
+        <span class="marcador">Puntaje: <b id="puntaje">0</b> / <span id="total-puntos">0</span></span>
+        <span class="cuenta">Pregunta <span id="idx-actual">0</span> de <span id="idx-total">0</span></span>
+      </div>
+      <div class="progreso" id="progreso" role="progressbar" aria-label="Progreso de la partida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="barra"></div></div>
+    </div>
+
+    <!-- Pantalla de inicio -->
+    <div id="pantalla-inicio" class="tarjeta">
+      <h2 style="color:var(--verde-osc);margin-top:4px">¿Listo para practicar?</h2>
+      <p>Verás una foto de una muestra de mano y deberás identificar la roca entre cuatro opciones.
+         Las preguntas y las opciones aparecen en orden aleatorio en cada partida.</p>
+      <div class="aviso-plantilla" id="aviso-plantilla"><b>Modo plantilla:</b> las 32 fotos siguen pendientes. Los recuadros neutros permiten probar la interfaz, pero no evaluar identificación visual. Al añadir fotos reales, este aviso desaparecerá automáticamente.</div>
+      <div class="aviso-seguridad"><b>Seguridad de laboratorio:</b> no pruebes, inhales ni quemes muestras desconocidas. Las pruebas con HCl diluido, vidrio o herramientas deben hacerse bajo el protocolo y la supervisión del curso.</div>
+      <ul style="font-size:0.95rem;color:var(--gris)">
+        <li><b>1 punto</b> si aciertas sin usar la pista.</li>
+        <li><b>0,5 puntos</b> si aciertas después de ver la pista.</li>
+        <li><b>0 puntos</b> si fallas.</li>
+      </ul>
+      <fieldset class="configuracion">
+        <legend>Tipo de partida</legend>
+        <label for="modo-partida">Selecciona la cantidad o el grupo:</label>
+        <select id="modo-partida">
+          <option value="todas">Todas las rocas (32)</option>
+          <option value="rapida">Práctica rápida (10 al azar)</option>
+          <option value="ig">Solo ígneas (12)</option>
+          <option value="se">Solo sedimentarias (10)</option>
+          <option value="me">Solo metamórficas (10)</option>
+        </select>
+      </fieldset>
+      <p style="font-size:0.9rem;color:var(--gris)">
+        Teclado: <kbd>1</kbd>–<kbd>4</kbd> responden · <kbd>P</kbd> pista · <kbd>Enter</kbd> siguiente · <kbd>Esc</kbd> cierra la foto ampliada.
+      </p>
+      <div class="acciones" style="justify-content:flex-start">
+        <button class="btn" id="btn-empezar">Empezar quiz</button>
+      </div>
+    </div>
+
+    <!-- Pantalla de pregunta -->
+    <div id="pantalla-pregunta" class="tarjeta" hidden></div>
+
+    <!-- Pantalla final -->
+    <div id="pantalla-final" class="tarjeta final" hidden></div>
+
+    <footer>Quiz de laboratorio de geología · funciona sin conexión · todas las fotos deben llevar su crédito.</footer>
+  </div>
+
+  <!-- Lightbox para ampliar foto -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Fotografía ampliada de la muestra" aria-hidden="true">
+    <button class="cerrar" id="lb-cerrar" type="button" aria-label="Cerrar fotografía ampliada">&times;</button>
+    <img id="lb-img" src="" alt="Fotografía ampliada de la muestra">
+  </div>
+
+<script>
+"use strict";
+/* ============================================================
+   DATOS DE LAS ROCAS
+   ------------------------------------------------------------
+   Cada objeto puede incluir:
+   img: foto en base64, por ejemplo "data:image/jpeg;base64,..."
+   credito: autor, licencia y origen.
+   Si faltan, se usa un placeholder neutro que no revela la respuesta.
+   ============================================================ */
+/* ============================================================
+   Placeholder SVG neutro. No contiene el nombre ni el grupo,
+   para no revelar información antes de responder.
+   ============================================================ */
+function ph() {
+  var svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="700" viewBox="0 0 1000 700">' +
+    '<rect width="1000" height="700" fill="#efe9db"/>' +
+    '<rect x="14" y="14" width="972" height="672" fill="none" stroke="#8a8273" stroke-width="4" stroke-dasharray="16 12" rx="18"/>' +
+    '<text x="500" y="315" font-family="system-ui,Arial,sans-serif" font-size="48" font-weight="700" fill="#6b6b60" text-anchor="middle">FOTO PENDIENTE</text>' +
+    '<text x="500" y="385" font-family="system-ui,Arial,sans-serif" font-size="28" fill="#8a8273" text-anchor="middle">muestra de mano · placeholder neutro</text>' +
+    '<text x="500" y="620" font-family="system-ui,Arial,sans-serif" font-size="22" fill="#a79f8c" text-anchor="middle">Añade una foto libre en base64 y completa el crédito</text>' +
+    '</svg>';
+  return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+}
+
+var COL = { ig: '#c2410c', se: '#a16207', me: '#4f46e5' };
+var GRUPO_NOMBRE = { ig: 'Ígnea', se: 'Sedimentaria', me: 'Metamórfica' };
+
+/* ============================================================
+   PREGUNTAS  (una por roca)
+   grupo: ig | se | me
+   roca:  respuesta correcta
+   escala: etiqueta de escala
+   pista:  dirige la observación sin dar el nombre
+   distractores: 3 rocas con las que de verdad se confunde
+   explicacion: rasgo diagnóstico + cómo se distingue de cada distractor
+   credito: autor, licencia y origen de la foto (completar)
+   ============================================================ */
+var PREGUNTAS = [
+  /* ---------- ÍGNEAS ---------- */
+  {
+    grupo: 'ig', roca: 'Granito', escala: 'muestra de mano',
+    pista: 'Fíjate en el tamaño de los cristales y en la mezcla de granos claros con unos pocos oscuros.',
+    distractores: ['Gneis', 'Diorita', 'Pegmatita'],
+    explicacion: 'El granito es plutónico, fanerítico, con cuarzo gris vítreo, feldespato claro y mica, en una trama desordenada y de tono general claro. Se distingue del gneis en que este tiene bandas (foliación) de minerales claros y oscuros, no una mezcla homogénea; de la diorita en que el granito tiene cuarzo abundante y es más claro (la diorita es gris "sal y pimienta" sin apenas cuarzo); y de la pegmatita en que los cristales del granito son de pocos milímetros, no gigantes.'
+  },
+  {
+    grupo: 'ig', roca: 'Pegmatita', escala: 'muestra de mano',
+    pista: 'Observa el tamaño excepcional de los cristales individuales.',
+    distractores: ['Granito', 'Gneis', 'Mármol'],
+    explicacion: 'La pegmatita es de grano extremadamente grueso, con cristales de centímetros (feldespato, cuarzo, mica); suele formarse a partir de fundidos evolucionados ricos en volátiles, donde el crecimiento cristalino supera a la nucleación. Se distingue del granito por el tamaño mucho mayor de los cristales; del gneis porque no tiene bandeado metamórfico; y del mármol porque no reacciona con HCl y es una mezcla de silicatos duros, no calcita blanda.'
+  },
+  {
+    grupo: 'ig', roca: 'Diorita', escala: 'muestra de mano',
+    pista: 'Mira la proporción entre granos claros y oscuros: aspecto de "sal y pimienta".',
+    distractores: ['Granito', 'Gabro', 'Andesita'],
+    explicacion: 'La diorita es plutónica, fanerítica e intermedia, con plagioclasa blanca y anfíbol/biotita negros (aspecto moteado "sal y pimienta") y poco o nada de cuarzo. Se distingue del granito porque este es más claro y con cuarzo abundante; del gabro porque la diorita tiene más mineral claro y es menos densa; y de la andesita porque la andesita es su equivalente volcánico, de grano fino (no se ven cristales a simple vista).'
+  },
+  {
+    grupo: 'ig', roca: 'Gabro', escala: 'muestra de mano',
+    pista: 'Nota el color general oscuro y el peso; busca cristales visibles.',
+    distractores: ['Basalto', 'Diorita', 'Peridotita'],
+    explicacion: 'El gabro es plutónico, fanerítico y máfico: oscuro, denso, con plagioclasa cálcica y piroxeno visibles y sin cuarzo. Se distingue del basalto porque este es su equivalente volcánico de grano fino; de la diorita porque el gabro es más oscuro y más denso; y de la peridotita porque el gabro aún tiene bastante plagioclasa clara, mientras la peridotita es casi toda olivino/piroxeno verde-oscuro.'
+  },
+  {
+    grupo: 'ig', roca: 'Peridotita', escala: 'muestra de mano',
+    pista: 'Color verdoso a muy oscuro, aspecto granular y notablemente pesada.',
+    distractores: ['Gabro', 'Basalto', 'Serpentinita'],
+    explicacion: 'La peridotita es ultramáfica, rica en olivino (verde oliva) y piroxeno, muy densa y granuda; es la roca del manto. Se distingue del gabro porque casi no tiene plagioclasa clara; del basalto porque es fanerítica (grano visible) y aún más máfica; y de la serpentinita porque esta es el producto de alteración de la peridotita: más blanda, untuosa al tacto y con brillo céreo.'
+  },
+  {
+    grupo: 'ig', roca: 'Riolita', escala: 'muestra de mano',
+    pista: 'Color claro pero sin cristales distinguibles a simple vista; puede mostrar bandas de flujo.',
+    distractores: ['Andesita', 'Granito', 'Toba'],
+    explicacion: 'La riolita es volcánica, félsica y de grano muy fino (afanítica), de color claro (rosado, crema, gris claro), a veces con bandeado de flujo o fenocristales dispersos. Se distingue de la andesita por su color más claro y composición más silícica; del granito porque la riolita es afanítica (su equivalente volcánico, sin cristales visibles); y de la toba porque es una lava coherente, no una roca formada por ceniza y otros piroclastos consolidados.'
+  },
+  {
+    grupo: 'ig', roca: 'Andesita', escala: 'muestra de mano',
+    pista: 'Tono gris intermedio y matriz fina; busca pequeños fenocristales claros.',
+    distractores: ['Basalto', 'Riolita', 'Diorita'],
+    explicacion: 'La andesita es volcánica e intermedia, gris, afanítica, a menudo con fenocristales de plagioclasa blanca o anfíbol en una matriz fina. Se distingue del basalto por su color más gris (el basalto es negro) y menor contenido de hierro-magnesio; de la riolita porque es más oscura y menos silícica; y de la diorita porque la andesita es de grano fino (la diorita, su equivalente plutónico, muestra cristales grandes).'
+  },
+  {
+    grupo: 'ig', roca: 'Basalto', escala: 'muestra de mano',
+    pista: 'Roca negra de grano muy fino; a veces con pequeños huecos (vesículas).',
+    distractores: ['Andesita', 'Gabro', 'Escoria'],
+    explicacion: 'El basalto es volcánico y máfico: negro a gris muy oscuro, afanítico, denso, a veces vesicular. Se distingue de la andesita porque es más oscuro y máfico; del gabro porque el basalto es de grano fino (el gabro, su equivalente plutónico, muestra cristales); y de la escoria porque el basalto es macizo, mientras la escoria es muy porosa y ligera por abundantes vesículas.'
+  },
+  {
+    grupo: 'ig', roca: 'Obsidiana', escala: 'primer plano, muestra de mano',
+    pista: 'Observa el brillo y la forma de las fracturas: lisas y curvas como el vidrio.',
+    distractores: ['Basalto', 'Escoria', 'Chert'],
+    explicacion: 'La obsidiana es vidrio volcánico: negra o parda, brillo vítreo y fractura concoide (curva, como vidrio roto), sin cristales. Se distingue del basalto porque no es cristalina ni mate, sino vidriosa; de la escoria porque la obsidiana es maciza y brillante, no porosa; y del chert porque la obsidiana es ígnea y de lustre más vítreo, aunque ambas den fractura concoide (el chert es sedimentario, silíceo y más opaco).'
+  },
+  {
+    grupo: 'ig', roca: 'Pumita', escala: 'muestra de mano',
+    pista: 'Fíjate en la gran cantidad de vesículas y en sus paredes muy delgadas; en laboratorio suele sentirse muy ligera.',
+    distractores: ['Escoria', 'Toba', 'Riolita'],
+    explicacion: 'La pumita (piedra pómez) es vidrio volcánico muy vesicular, generalmente de composición félsica a intermedia y de color claro. Su densidad aparente puede ser menor que la del agua, por lo que muchas muestras flotan al principio; pueden hundirse cuando sus vesículas conectadas se llenan. Se distingue de la escoria porque la pumita es clara y aún más ligera (la escoria es oscura, máfica); de la toba porque la pumita es un vidrio espumoso coherente, no un depósito de cenizas consolidadas; y de la riolita porque comparte composición pero la riolita es densa y maciza.'
+  },
+  {
+    grupo: 'ig', roca: 'Escoria', escala: 'muestra de mano',
+    pista: 'Roca oscura y muy porosa; compárala mentalmente con la pumita clara.',
+    distractores: ['Pumita', 'Basalto', 'Toba'],
+    explicacion: 'La escoria es un producto volcánico máfico muy vesicular, de color oscuro (negro, rojizo) y aspecto de clínker; más densa que la pumita. Se distingue de la pumita por su color oscuro y mayor densidad (la pumita es clara y flota); del basalto porque la escoria es mucho más porosa; y de la toba porque es un fragmento vesicular coherente, no ceniza consolidada.'
+  },
+  {
+    grupo: 'ig', roca: 'Toba', escala: 'muestra de mano',
+    pista: 'Observa si está formada por fragmentos y cenizas finas cementados, con aspecto terroso.',
+    distractores: ['Riolita', 'Pumita', 'Arenisca'],
+    explicacion: 'La toba es una roca piroclástica: ceniza y fragmentos volcánicos consolidados, a menudo clara, porosa y relativamente blanda, con líticos y trozos de pómez incluidos. Se distingue de la riolita porque la toba es fragmentaria (no una lava maciza); de la pumita porque es un depósito consolidado de cenizas, no un solo clasto espumoso; y de la arenisca porque predominan ceniza y fragmentos volcánicos; una arenisca está formada por granos detríticos de tamaño arena, que pueden ser de cuarzo, feldespato o fragmentos líticos.'
+  },
+
+  /* ---------- SEDIMENTARIAS ---------- */
+  {
+    grupo: 'se', roca: 'Conglomerado', escala: 'muestra de mano',
+    pista: 'Fíjate en la forma de los clastos grandes incluidos en la matriz.',
+    distractores: ['Brecha', 'Arenisca', 'Toba'],
+    explicacion: 'El conglomerado es detrítico de grano grueso, con clastos redondeados (>2 mm) en una matriz más fina; el redondeo indica transporte. Se distingue de la brecha porque esta tiene clastos angulosos (poco transporte); de la arenisca porque los clastos del conglomerado son mucho mayores que granos de arena; y de la toba porque sus clastos son fragmentos de rocas preexistentes, no piroclastos volcánicos.'
+  },
+  {
+    grupo: 'se', roca: 'Brecha', escala: 'muestra de mano',
+    pista: 'Observa si los fragmentos grandes tienen bordes angulosos o redondeados.',
+    distractores: ['Conglomerado', 'Arenisca', 'Gneis'],
+    explicacion: 'La brecha sedimentaria es de grano grueso con clastos angulosos (>2 mm) cementados; la angulosidad indica escaso transporte. Se distingue del conglomerado en que este tiene clastos redondeados; de la arenisca por el tamaño mucho mayor de los clastos; y del gneis porque la brecha es un agregado clástico cementado, no una roca cristalina bandeada.'
+  },
+  {
+    grupo: 'se', roca: 'Arenisca', escala: 'muestra de mano',
+    pista: 'Pasa la observación a la escala del grano: ¿se ven granos del tamaño de arena? ¿raspa?',
+    distractores: ['Lutita', 'Cuarcita', 'Conglomerado'],
+    explicacion: 'La arenisca es detrítica de grano de arena (0,06–2 mm), granos visibles y a menudo textura rugosa tipo papel de lija. Se distingue de la lutita porque esta es de grano fino, lisa y se parte en láminas; de la cuarcita porque la arenisca es porosa y los granos se arrancan, mientras la cuarcita es compacta y la fractura corta los granos; y del conglomerado por el tamaño mucho menor de los granos.'
+  },
+  {
+    grupo: 'se', roca: 'Lutita', escala: 'muestra de mano',
+    pista: 'Grano tan fino que no se distingue a simple vista; observa cómo se parte.',
+    distractores: ['Pizarra', 'Arenisca', 'Caliza'],
+    explicacion: 'La lutita (shale) es detrítica de grano muy fino (arcilla/limo), se parte en láminas finas (fisilidad) y puede oler a arcilla húmeda. Se distingue de la pizarra porque la lutita es blanda, mate y no "tintinea"; la pizarra es su equivalente metamórfico, más dura y con brillo satinado. Se distingue de la arenisca por su grano fino sin granos visibles; y de la caliza porque no hace efervescencia con HCl.'
+  },
+  {
+    grupo: 'se', roca: 'Caliza fosilífera', escala: 'muestra de mano',
+    pista: 'Busca restos de conchas o fósiles y recuerda la prueba del ácido.',
+    distractores: ['Coquina', 'Mármol', 'Arenisca'],
+    explicacion: 'La caliza fosilífera es carbonatada (calcita), con fósiles visibles en una matriz fina y efervescencia vigorosa con HCl diluido; se raya con una navaja. Se distingue de la coquina porque la coquina está formada casi por completo de conchas poco cementadas (muy porosa); del mármol porque la caliza no es cristalina recristalizada y conserva fósiles; y de la arenisca porque reacciona con HCl y no está hecha de granos de cuarzo.'
+  },
+  {
+    grupo: 'se', roca: 'Coquina', escala: 'muestra de mano',
+    pista: 'Observa si la roca está hecha casi toda de conchas y fragmentos sueltos.',
+    distractores: ['Caliza fosilífera', 'Arenisca', 'Brecha'],
+    explicacion: 'La coquina es una caliza formada casi por completo de conchas y fragmentos de conchas débilmente cementados, muy porosa; efervesce con HCl. Se distingue de la caliza fosilífera en que esta tiene matriz fina de calcita entre los fósiles (la coquina casi no la tiene); de la arenisca porque reacciona con HCl y sus "granos" son bioclastos de concha; y de la brecha porque sus fragmentos son conchas carbonatadas, no clastos líticos angulosos.'
+  },
+  {
+    grupo: 'se', roca: 'Chert', escala: 'muestra de mano',
+    pista: 'Muy dura (raya el vidrio), fractura curva y lisa; no reacciona con ácido.',
+    distractores: ['Obsidiana', 'Caliza', 'Cuarcita'],
+    explicacion: 'El chert es silíceo, microcristalino, muy duro (raya el vidrio), con fractura concoide y colores variados; no efervesce con HCl. Se distingue de la obsidiana porque el chert es microcristalino y suele tener lustre céreo a mate, mientras la obsidiana es vidrio volcánico de brillo vítreo; el color y la transparencia por sí solos no bastan. Frente a la caliza es mucho más duro y no reacciona con ácido; y de la cuarcita porque el chert es microcristalino y masivo, sin granos de arena relictos.'
+  },
+  {
+    grupo: 'se', roca: 'Yeso', escala: 'muestra de mano',
+    pista: 'Prueba mental de dureza: tan blando que se raya con la uña.',
+    distractores: ['Sal de roca', 'Mármol', 'Caliza'],
+    explicacion: 'El yeso es un evaporita de sulfato de calcio, muy blando (dureza 2, se raya con la uña), claro, a veces con brillo sedoso o cristales tabulares. Se distingue de la sal de roca por su hábito y clivaje: la halita tiende a formas cúbicas y se disuelve con mayor facilidad; del mármol y la caliza porque el yeso es mucho más blando y no efervesce con HCl (la caliza y el mármol calcítico sí reaccionan).'
+  },
+  {
+    grupo: 'se', roca: 'Sal de roca', escala: 'muestra de mano',
+    pista: 'Cristales cúbicos translúcidos y clivaje en tres direcciones a 90°; observa también su alta solubilidad.',
+    distractores: ['Yeso', 'Caliza', 'Cuarzo'],
+    explicacion: 'La sal de roca (halita) es una evaporita de NaCl: suele presentar cristales o clivaje cúbicos, es translúcida, muy soluble en agua y de dureza baja (2,5). No pruebes una muestra desconocida: se distingue del yeso por el clivaje cúbico y la mayor solubilidad; de la caliza porque no efervesce con HCl; y del cuarzo porque es muchísimo más blanda (el cuarzo raya el vidrio) y soluble.'
+  },
+  {
+    grupo: 'se', roca: 'Carbón', escala: 'muestra de mano',
+    pista: 'Negro, ligero para su tamaño y mancha los dedos; piensa en su origen orgánico.',
+    distractores: ['Obsidiana', 'Basalto', 'Lutita'],
+    explicacion: 'El carbón es una roca orgánica negra, ligera, que puede manchar las manos y mostrar brillo mate a vítreo según su rango; es combustible. Se distingue de la obsidiana porque el carbón es opaco, ligero y no da una fractura vítrea nítida; del basalto porque es mucho menos denso y no muestra una textura ígnea; y de la lutita negra porque suele ser más ligero y puede dejar una raya oscura. La combustibilidad es una propiedad conocida, no una prueba que deba hacerse con muestras desconocidas.'
+  },
+
+  /* ---------- METAMÓRFICAS ---------- */
+  {
+    grupo: 'me', roca: 'Pizarra', escala: 'muestra de mano',
+    pista: 'Se parte en láminas planas y lisas; golpéala mentalmente: suena metálica.',
+    distractores: ['Filita', 'Lutita', 'Esquisto'],
+    explicacion: 'La pizarra es metamórfica de grano fino con clivaje pizarroso: se parte en láminas planas y lisas, es mate a ligeramente satinada y "tintinea" al golpearla. Se distingue de la filita porque la filita tiene brillo sedoso más marcado (lustre satinado) por micas incipientes; de la lutita porque la pizarra es más dura y compacta (la lutita es su protolito sedimentario, blando); y del esquisto porque la pizarra no muestra micas visibles ni superficies brillantes onduladas.'
+  },
+  {
+    grupo: 'me', roca: 'Filita', escala: 'muestra de mano',
+    pista: 'Superficies con brillo sedoso y ligeras ondulaciones; grano aún muy fino.',
+    distractores: ['Pizarra', 'Esquisto', 'Lutita'],
+    explicacion: 'La filita es intermedia entre pizarra y esquisto: grano fino con micas incipientes que dan lustre satinado y superficies ligeramente onduladas (crenulación). Se distingue de la pizarra por su brillo sedoso más intenso y superficies menos planas; del esquisto porque en la filita las micas aún no son individualmente visibles (en el esquisto sí); y de la lutita porque la filita ya tiene foliación metamórfica brillante, no fisilidad mate.'
+  },
+  {
+    grupo: 'me', roca: 'Esquisto', escala: 'muestra de mano',
+    pista: 'Busca láminas de mica visibles y brillantes alineadas (esquistosidad).',
+    distractores: ['Filita', 'Gneis', 'Pizarra'],
+    explicacion: 'El esquisto tiene esquistosidad: minerales planares visibles (sobre todo mica) alineados y brillantes, a veces con porfidoblastos (granate). Se distingue de la filita porque en el esquisto las micas son individualmente visibles y la foliación es más gruesa; del gneis porque el esquisto no está separado en bandas claras y oscuras (el gneis sí está bandeado); y de la pizarra porque el esquisto muestra micas grandes, no superficies lisas mate.'
+  },
+  {
+    grupo: 'me', roca: 'Gneis', escala: 'muestra de mano',
+    pista: 'Observa el bandeado de capas claras y oscuras alternadas.',
+    distractores: ['Esquisto', 'Granito', 'Migmatita'],
+    explicacion: 'El gneis muestra bandeado gnéisico: bandas alternas claras (cuarzo-feldespato) y oscuras (biotita, anfíbol), de grano grueso. Se distingue del esquisto porque el gneis está segregado en bandas de color (no domina la mica orientada); del granito porque el granito es ígneo y homogéneo, sin bandeado; y de la migmatita porque en el gneis el bandeado es sólido, mientras la migmatita muestra vetas claras que parecen haberse fundido y plegado.'
+  },
+  {
+    grupo: 'me', roca: 'Migmatita', escala: 'muestra de mano',
+    pista: 'Busca vetas claras plegadas que parezcan haberse fundido dentro de la roca oscura.',
+    distractores: ['Gneis', 'Granito', 'Esquisto'],
+    explicacion: 'La migmatita combina material metamórfico oscuro con vetas claras (leucosoma) de aspecto fundido y plegado: metamorfismo de muy alto grado con fusión parcial. Se distingue del gneis porque la migmatita muestra porciones que parecen haberse fundido (bandas claras contorsionadas), no solo bandeado regular; del granito porque conserva zonas metamórficas oscuras; y del esquisto porque tiene segregación clara-oscura con fusión, no solo micas alineadas.'
+  },
+  {
+    grupo: 'me', roca: 'Mármol', escala: 'muestra de mano',
+    pista: 'Cristales de calcita entrelazados; recuerda la prueba del ácido y la dureza.',
+    distractores: ['Cuarcita', 'Caliza fosilífera', 'Yeso'],
+    explicacion: 'El mármol es caliza o dolomía metamorfizada, con cristales carbonatados entrelazados y aspecto sacaroideo; el mármol calcítico efervesce vigorosamente con HCl diluido y se raya con una navaja, mientras el dolomítico reacciona más débilmente en superficie fresca o pulverizada. Se distingue de la cuarcita porque el mármol reacciona con ácido y es blando (la cuarcita raya el vidrio y no reacciona); de la caliza fosilífera porque el mármol está recristalizado y sin fósiles; y del yeso porque el mármol es más duro y efervesce con HCl (el yeso no).'
+  },
+  {
+    grupo: 'me', roca: 'Cuarcita', escala: 'muestra de mano',
+    pista: 'Muy dura (raya el vidrio); al romperse la fractura atraviesa los granos.',
+    distractores: ['Mármol', 'Arenisca', 'Chert'],
+    explicacion: 'La cuarcita es arenisca cuarzosa metamorfizada: cuarzo recristalizado, muy dura (raya el vidrio), fractura que corta los granos y no reacciona con HCl. Se distingue del mármol porque la cuarcita no efervesce y es mucho más dura; de la arenisca porque en la cuarcita los granos están soldados y la fractura los atraviesa (en la arenisca se arrancan granos sueltos); y del chert porque la cuarcita conserva textura de granos relictos y suele ser más granular.'
+  },
+  {
+    grupo: 'me', roca: 'Corneana', escala: 'muestra de mano',
+    pista: 'Roca compacta, dura y sin foliación, de grano muy fino; metamorfismo por calor.',
+    distractores: ['Basalto', 'Chert', 'Pizarra'],
+    explicacion: 'La corneana (hornfels) es una roca de metamorfismo de contacto: compacta, dura, de grano fino y sin foliación, a menudo oscura con aspecto córneo. Se distingue del basalto cuando muestra una textura metamórfica granoblástica o porfidoblastos y carece de rasgos volcánicos; un basalto macizo de grano fino puede ser difícil de separar solo en foto, por lo que importa el contexto de la muestra. Frente al chert, la corneana es una roca metamórfica compuesta por silicatos recristalizados, no sílice microcristalina sedimentaria; y de la pizarra porque la corneana no tiene clivaje ni se parte en láminas.'
+  },
+  {
+    grupo: 'me', roca: 'Serpentinita', escala: 'muestra de mano',
+    pista: 'Tonos verdes, superficie lisa y algo untuosa o céreo al tacto; relativamente blanda.',
+    distractores: ['Peridotita', 'Esquisto', 'Mármol'],
+    explicacion: 'La serpentinita es verde (de claro a muy oscuro), con brillo céreo a sedoso, tacto untuoso y superficies pulidas; proviene de la alteración de peridotita. Se distingue de la peridotita porque la serpentinita es más blanda, lisa y untuosa (la peridotita es granuda y muy densa); del esquisto porque suele carecer de micas brillantes alineadas; y del mármol porque es verde, no efervesce con HCl y tiene tacto jabonoso.'
+  },
+  {
+    grupo: 'me', roca: 'Anfibolita', escala: 'muestra de mano',
+    pista: 'Predominan cristales oscuros de anfíbol alargados, con algo de plagioclasa clara.',
+    distractores: ['Gabro', 'Basalto', 'Esquisto'],
+    explicacion: 'La anfibolita es metamórfica, oscura, dominada por anfíbol (hornblenda) negro alargado con plagioclasa blanca, a veces con foliación o alineación. Se distingue del gabro porque la anfibolita es metamórfica y suele mostrar orientación de los anfíboles (el gabro es ígneo, de trama desordenada); del basalto porque es fanerítica y de minerales anfibólicos reorientados; y del esquisto porque domina el anfíbol oscuro, no la mica brillante.'
+  }
+];
+
+/* ============================================================
+   Usar placeholder/crédito solo cuando la pregunta no los tenga.
+   Así, una foto real declarada en el objeto nunca se sobrescribe.
+   ============================================================ */
+PREGUNTAS.forEach(function (q) {
+  q.esPlaceholder = !q.img;
+  if (!q.img) q.img = ph();
+  if (!q.credito) q.credito = 'Foto pendiente — añade autor, licencia (CC BY / CC BY-SA / dominio público) y origen.';
+});
+
+/* ============================================================
+   ESTADO DEL JUEGO
+   ============================================================ */
+var $ = function (id) { return document.getElementById(id); };
+var elEstado = $('estado'), elInicio = $('pantalla-inicio'),
+    elPregunta = $('pantalla-pregunta'), elFinal = $('pantalla-final');
+
+var juego = null;
+var ultimoFocoLightbox = null;
+
+function barajar(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function escapar(texto) {
+  return String(texto).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function preguntasParaModo(modo) {
+  if (modo === 'rapida') return barajar(PREGUNTAS).slice(0, 10);
+  if (modo === 'ig' || modo === 'se' || modo === 'me') {
+    return PREGUNTAS.filter(function (q) { return q.grupo === modo; });
+  }
+  return PREGUNTAS;
+}
+
+function iniciarSegunModo(modo) {
+  iniciarPartida(preguntasParaModo(modo), modo);
+}
+
+function iniciarPartida(lista, modo) {
+  var preguntas = barajar(lista);
+  juego = {
+    preguntas: preguntas,
+    listaBase: lista.slice(),
+    modo: modo || 'personalizada',
+    i: 0,
+    puntaje: 0,
+    correctas: 0,
+    pistasUsadas: 0,
+    totalPuntos: preguntas.length,
+    usoPista: false,
+    respondida: false,
+    falladas: []
+  };
+  elInicio.hidden = true;
+  elFinal.hidden = true;
+  elPregunta.hidden = false;
+  elEstado.hidden = false;
+  $('total-puntos').textContent = juego.totalPuntos;
+  $('idx-total').textContent = juego.preguntas.length;
+  renderPregunta();
+}
+
+function opcionesDe(q) {
+  var ops = [q.roca].concat(q.distractores);
+  return barajar(ops);
+}
+
+function renderPregunta() {
+  juego.usoPista = false;
+  juego.respondida = false;
+  var q = juego.preguntas[juego.i];
+  juego.opciones = opcionesDe(q);
+
+  var grupoClase = q.grupo === 'ig' ? 'g-ig' : q.grupo === 'se' ? 'g-se' : 'g-me';
+  var etiquetaFoto = q.esPlaceholder ? 'Foto pendiente · ' : '';
+
+  var html = '';
+  html += '<span class="grupo-badge ' + grupoClase + '" id="grupo-badge" hidden>' + escapar(GRUPO_NOMBRE[q.grupo]) + '</span>';
+  html += '<div class="foto-wrap">';
+  html += '<button class="foto-boton" id="foto-boton" type="button" aria-label="Ampliar fotografía de la muestra">';
+  html += '<img class="foto" id="foto" src="' + escapar(q.img) + '" alt="Muestra de mano para identificar">';
+  html += '</button>';
+  html += '<div><span class="escala-tag">🔍 ' + escapar(etiquetaFoto + q.escala) + '</span></div>';
+  html += '</div>';
+  html += '<h2 class="pregunta" id="titulo-pregunta" tabindex="-1">¿Qué roca es?</h2>';
+  html += '<div class="pista-zona">';
+  html += '<button class="btn-pista" id="btn-pista" type="button" aria-controls="pista-texto" aria-expanded="false">💡 Ver pista (P)</button>';
+  html += '<div class="pista-texto" id="pista-texto" hidden>' + escapar(q.pista) + '</div>';
+  html += '</div>';
+  html += '<div class="opciones" id="opciones">';
+  juego.opciones.forEach(function (op, k) {
+    html += '<button class="opcion" type="button" data-roca="' + encodeURIComponent(op) + '" data-k="' + k + '">' +
+            '<span class="num" aria-hidden="true">' + (k + 1) + '</span><span>' + escapar(op) + '</span></button>';
+  });
+  html += '</div>';
+  html += '<div class="explicacion" id="explicacion" role="status" aria-live="polite" tabindex="-1"></div>';
+  html += '<div class="acciones"><button class="btn" id="btn-siguiente" type="button" disabled>Siguiente ▶</button></div>';
+  html += '<div class="teclas"><kbd>1</kbd>–<kbd>4</kbd> responder · <kbd>P</kbd> pista · <kbd>Enter</kbd> siguiente · <kbd>Esc</kbd> cierra la foto</div>';
+
+  elPregunta.innerHTML = html;
+
+  $('foto-boton').addEventListener('click', function () { abrirLightbox(q.img); });
+  $('btn-pista').addEventListener('click', mostrarPista);
+  $('btn-siguiente').addEventListener('click', siguiente);
+  Array.prototype.forEach.call(document.querySelectorAll('.opcion'), function (b) {
+    b.addEventListener('click', function () {
+      responder(decodeURIComponent(b.getAttribute('data-roca')));
+    });
+  });
+
+  actualizarEstado();
+  $('titulo-pregunta').focus();
+}
+
+function mostrarPista() {
+  if (juego.respondida) return;
+  var p = $('pista-texto');
+  if (p.hidden) {
+    p.hidden = false;
+    juego.usoPista = true;
+    juego.pistasUsadas++;
+    $('btn-pista').setAttribute('aria-expanded', 'true');
+    $('btn-pista').textContent = '💡 Pista usada (vale 0,5 si aciertas)';
+  }
+}
+
+function responder(elegida) {
+  if (juego.respondida) return;
+  juego.respondida = true;
+  var q = juego.preguntas[juego.i];
+  var correcta = elegida === q.roca;
+
+  // puntaje y exactitud
+  if (correcta) {
+    juego.correctas++;
+    juego.puntaje += juego.usoPista ? 0.5 : 1;
+  }
+
+  // marcar botones
+  Array.prototype.forEach.call(document.querySelectorAll('.opcion'), function (b) {
+    b.disabled = true;
+    var rb = decodeURIComponent(b.getAttribute('data-roca'));
+    if (rb === q.roca) {
+      b.classList.add('correcta');
+      b.setAttribute('aria-label', rb + ', respuesta correcta');
+    } else if (rb === elegida) {
+      b.classList.add('incorrecta');
+      b.setAttribute('aria-label', rb + ', respuesta incorrecta');
+    }
+  });
+
+  // revelar grupo, respuesta y explicación
+  $('grupo-badge').hidden = false;
+  $('foto').alt = 'Muestra de mano de ' + q.roca;
+  var exp = $('explicacion');
+  var vClase = correcta ? 'ok' : 'mal';
+  var vTexto = correcta
+      ? (juego.usoPista ? '✔ ¡Correcto! (con pista: +0,5)' : '✔ ¡Correcto! (+1)')
+      : '✗ Incorrecto. La respuesta era: ' + q.roca;
+
+  exp.innerHTML =
+    '<div class="veredicto ' + vClase + '">' + escapar(vTexto) + '</div>' +
+    '<div>' + escapar(q.explicacion) + '</div>' +
+    '<div class="credito">📷 ' + escapar(q.credito) + '</div>';
+  exp.classList.add('ver');
+
+  if (!correcta) {
+    juego.falladas.push({ q: q, elegida: elegida });
+  }
+
+  $('btn-siguiente').disabled = false;
+  actualizarEstado();
+  exp.focus();
+}
+
+function siguiente() {
+  if (!juego.respondida) return;
+  if (juego.i < juego.preguntas.length - 1) {
+    juego.i++;
+    renderPregunta();
+    irArriba();
+  } else {
+    mostrarFinal();
+  }
+}
+
+function actualizarEstado() {
+  $('puntaje').textContent = (Math.round(juego.puntaje * 10) / 10).toString().replace('.', ',');
+  $('idx-actual').textContent = juego.i + 1;
+  var pct = ((juego.i + (juego.respondida ? 1 : 0)) / juego.preguntas.length) * 100;
+  $('barra').style.width = pct + '%';
+  $('progreso').setAttribute('aria-valuenow', String(Math.round(pct)));
+  $('progreso').setAttribute('aria-valuetext', (juego.i + (juego.respondida ? 1 : 0)) + ' de ' + juego.preguntas.length + ' preguntas completadas');
+}
+
+function irArriba() {
+  var reducir = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reducir ? 'auto' : 'smooth' });
+}
+
+function mostrarFinal() {
+  elPregunta.hidden = true;
+  elFinal.hidden = false;
+  $('barra').style.width = '100%';
+  $('progreso').setAttribute('aria-valuenow', '100');
+  $('progreso').setAttribute('aria-valuetext', juego.preguntas.length + ' de ' + juego.preguntas.length + ' preguntas completadas');
+
+  var total = juego.totalPuntos;
+  var p = Math.round(juego.puntaje * 10) / 10;
+  var pctPuntos = Math.round((juego.puntaje / total) * 100);
+  var pctExactitud = Math.round((juego.correctas / total) * 100);
+
+  var mensaje;
+  if (pctPuntos >= 90) mensaje = '¡Excelente! Dominas la identificación en muestra de mano. 🪨';
+  else if (pctPuntos >= 70) mensaje = '¡Muy bien! Buen ojo; repasa los casos que se confunden entre sí.';
+  else if (pctPuntos >= 50) mensaje = 'Vas por buen camino. Insiste en textura, tamaño de grano, foliación y pruebas de laboratorio supervisadas.';
+  else mensaje = 'A seguir practicando. Repasa las falladas y usa las pistas para entrenar la observación.';
+
+  var html = '';
+  html += '<h2 id="titulo-final" tabindex="-1">Resultado</h2>';
+  html += '<div class="puntaje-grande">' + p.toString().replace('.', ',') + ' / ' + total + ' puntos</div>';
+  html += '<div class="porcentaje">Puntuación: ' + pctPuntos + '% · Exactitud: ' + juego.correctas + '/' + total + ' (' + pctExactitud + '%) · Pistas usadas: ' + juego.pistasUsadas + '</div>';
+  html += '<div class="mensaje-final">' + escapar(mensaje) + '</div>';
+
+  if (juego.falladas.length === 0) {
+    html += '<p style="color:var(--verde-osc);font-weight:600">¡No fallaste ninguna! 🎉</p>';
+  } else {
+    html += '<h3 class="falladas-titulo">Preguntas falladas (' + juego.falladas.length + ')</h3>';
+    juego.falladas.forEach(function (f) {
+      html += '<div class="fallada">';
+      html += '<img src="' + escapar(f.q.img) + '" alt="Muestra de mano de ' + escapar(f.q.roca) + '">';
+      html += '<div class="det">';
+      html += '<div class="r-ok">Correcta: ' + escapar(f.q.roca) + '</div>';
+      html += '<div class="r-mal">Tu respuesta: ' + escapar(f.elegida) + '</div>';
+      html += '<div class="exp">' + escapar(f.q.explicacion) + '</div>';
+      html += '<div class="credito" style="margin-top:6px">📷 ' + escapar(f.q.credito) + '</div>';
+      html += '</div></div>';
+    });
+  }
+
+  html += '<div class="acciones" style="justify-content:flex-start;flex-wrap:wrap">';
+  html += '<button class="btn" id="btn-otra" type="button">🔁 Jugar otra vez</button>';
+  if (juego.falladas.length > 0) {
+    html += '<button class="btn sec" id="btn-falladas" type="button">Repetir solo las falladas (' + juego.falladas.length + ')</button>';
+  }
+  html += '<button class="btn sec" id="btn-inicio" type="button">Cambiar tipo de partida</button>';
+  html += '</div>';
+
+  elFinal.innerHTML = html;
+  $('btn-otra').addEventListener('click', function () {
+    if (juego.modo === 'falladas' || juego.modo === 'personalizada') iniciarPartida(juego.listaBase, juego.modo);
+    else iniciarSegunModo(juego.modo);
+  });
+  $('btn-inicio').addEventListener('click', volverAlInicio);
+  var bf = $('btn-falladas');
+  if (bf) {
+    var soloFalladas = juego.falladas.map(function (f) { return f.q; });
+    bf.addEventListener('click', function () { iniciarPartida(soloFalladas, 'falladas'); });
+  }
+  irArriba();
+  $('titulo-final').focus();
+}
+
+function volverAlInicio() {
+  elEstado.hidden = true;
+  elPregunta.hidden = true;
+  elFinal.hidden = true;
+  elInicio.hidden = false;
+  $('btn-empezar').focus();
+}
+
+/* ============================================================
+   LIGHTBOX
+   ============================================================ */
+var lb = $('lightbox'), lbImg = $('lb-img');
+function abrirLightbox(src) {
+  ultimoFocoLightbox = document.activeElement;
+  lbImg.src = src;
+  lb.classList.add('ver');
+  lb.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('modal-abierto');
+  $('lb-cerrar').focus();
+}
+function cerrarLightbox() {
+  lb.classList.remove('ver');
+  lb.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('modal-abierto');
+  lbImg.src = '';
+  if (ultimoFocoLightbox && document.contains(ultimoFocoLightbox)) ultimoFocoLightbox.focus();
+}
+lb.addEventListener('click', function (e) { if (e.target === lb) cerrarLightbox(); });
+$('lb-cerrar').addEventListener('click', cerrarLightbox);
+
+/* ============================================================
+   TECLADO
+   ============================================================ */
+document.addEventListener('keydown', function (e) {
+  // Esc cierra lightbox
+  if (e.key === 'Escape') {
+    if (lb.classList.contains('ver')) { cerrarLightbox(); e.preventDefault(); }
+    return;
+  }
+  if (lb.classList.contains('ver')) {
+    if (e.key === 'Tab') { $('lb-cerrar').focus(); e.preventDefault(); }
+    return;
+  } // el modal retiene el foco y bloquea los demás atajos
+  if (elPregunta.hidden) return;             // solo durante preguntas
+
+  if (e.key >= '1' && e.key <= '4') {
+    var botones = document.querySelectorAll('.opcion');
+    var idx = parseInt(e.key, 10) - 1;
+    if (botones[idx] && !juego.respondida) {
+      botones[idx].click();
+      e.preventDefault();
+    }
+  } else if (e.key === 'p' || e.key === 'P') {
+    mostrarPista();
+    e.preventDefault();
+  } else if (e.key === 'Enter') {
+    var bs = $('btn-siguiente');
+    if (bs && !bs.disabled) { bs.click(); e.preventDefault(); }
+  }
+});
+
+/* ============================================================
+   ARRANQUE
+   ============================================================ */
+var hayPlaceholders = PREGUNTAS.some(function (q) { return q.esPlaceholder; });
+$('aviso-plantilla').hidden = !hayPlaceholders;
+$('btn-empezar').addEventListener('click', function () {
+  iniciarSegunModo($('modo-partida').value);
+});
+
+</script>
+</body>
+</html>
